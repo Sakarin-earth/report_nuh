@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+
+<style>
+@media print { .no-print { display: none; } }
+
+body{
+    font-family: 'Sarabun', sans-serif;
+    line-height: 1.6;
+    padding: 20px;
+    color:#000;
+}
+
+.nu-header{
+    text-align:center;
+    margin-bottom:25px;
+    border-bottom:2px solid #000;
+    padding-bottom:10px;
+}
+
+.report-title{
+    font-size:18px;
+    font-weight:bold;
+}
+
+.report-table{
+    width:100%;
+    border-collapse:collapse;
+    margin-top:15px;
+    font-size:14px;
+}
+
+.report-table th{
+    background:#e8e8e8;
+    border:1px solid #000;
+    padding:10px;
+}
+
+.report-table td{
+    border:1px solid #000;
+    padding:8px;
+    text-align:center;
+}
+
+.text-left{
+    text-align:left;
+}
+
+.summary-box{
+    margin-top:20px;
+    padding:15px;
+    border:1px solid #000;
+    background:#f0f0f0;
+    width:400px;
+}
+
+thead{
+    display: table-header-group;
+}
+
+tr{
+    page-break-inside: avoid;
+}
+</style>
+
+</head>
+
+<body>
+
+<div class="nu-header">
+
+<div class="report-title">
+{{ meta.report_name or "" }}
+</div>
+
+{# แปลงช่วงวันที่และวันที่สร้างรายงานเป็นรูปแบบไทย เช่น 12 ม.ค. 69 #}
+{% set thai_months = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'] %}
+
+{# helper: รับ ISO string แล้วคืนค่าเป็น  D MMM YY (พ.ศ.) , เลือกบวกวันได้ #}
+{% macro format_thai_date(iso_str, adjust_day=False) -%}
+    {%- if not iso_str -%}
+        {{- '' -}}
+    {%- else -%}
+        {# ดึงเฉพาะส่วนวันที่ YYYY-MM-DD #}
+        {%- set date_part = iso_str.split('T')[0] if 'T' in iso_str else iso_str.split(' ')[0] -%}
+        {%- set parts = date_part.split('-') -%}
+        {%- if parts|length == 3 -%}
+            {%- set y = parts[0]|int -%}
+            {%- set m = parts[1]|int -%}
+            {%- set d = parts[2]|int -%}
+
+            {%- if adjust_day -%}
+                {%- set is_leap = (y % 400 == 0) or (y % 4 == 0 and y % 100 != 0) -%}
+                {%- if m == 2 -%}
+                    {%- set max_day = 29 if is_leap else 28 -%}
+                {%- elif m in [1,3,5,7,8,10,12] -%}
+                    {%- set max_day = 31 -%}
+                {%- else -%}
+                    {%- set max_day = 30 -%}
+                {%- endif -%}
+                {%- set d = d + 1 -%}
+                {%- if d > max_day -%}
+                    {%- set d = 1 -%}
+                    {%- set m = m + 1 -%}
+                    {%- if m > 12 -%}
+                        {%- set m = 1 -%}
+                        {%- set y = y + 1 -%}
+                    {%- endif -%}
+                {%- endif -%}
+            {%- endif -%}
+
+            {%- set be2 = ((y + 543) % 100) -%}
+            {{- d }} {{ thai_months[m-1] }} {{ '%02d' % be2 }}
+        {%- else -%}
+            {{- iso_str -}}
+        {%- endif -%}
+    {%- endif -%}
+{%- endmacro %}
+
+<div>
+<b>ช่วงวันที่:</b>
+{{ format_thai_date(meta.start_datetime or '', True) }} - {{ format_thai_date(meta.end_datetime or '') }}
+</div>
+
+<div>
+<b>วันที่สร้างรายงาน:</b>
+{{ format_thai_date(meta.generated_at or '') }}
+</div>
+
+</div>
+
+
+{# คำนวณจำนวนผู้รับบริการ (นับ HN ที่ไม่ซ้ำกันตามลำดับ) สำหรับสรุปด้านบนและด้านล่าง #}
+{% set ns_total = namespace(last_hn=None, total=0) %}
+
+{% for row in content %}
+    {% if row.hn != ns_total.last_hn %}
+        {% set ns_total.last_hn = row.hn %}
+        {% set ns_total.total = ns_total.total + 1 %}
+    {% endif %}
+{% endfor %}
+
+<div class="summary-box">
+
+<b>สรุปภาพรวม (Summary)</b><br>
+
+จำนวนผู้รับบริการทั้งหมด :
+{{ ns_total.total }} ราย
+
+</div>
+
+
+<table class="report-table">
+
+<thead>
+<tr>
+<th>ลำดับ</th>
+<th>HN</th>
+<th>ชื่อ-นามสกุล</th>
+<th>ลงทะเบียน</th>
+<th>คัดกรอง</th>
+<th>พบแพทย์</th>
+<th>เสร็จสิ้น</th>
+<th>TAT (นาที)</th>
+</tr>
+</thead>
+
+<tbody>
+
+{# แสดงเฉพาะแถวแรกของแต่ละ HN (ข้าม HN ที่ซ้ำติดกัน) #}
+{% set ns_table = namespace(last_hn=None, display_index=0) %}
+
+{% for row in content %}
+
+    {% if row.hn != ns_table.last_hn %}
+        {% set ns_table.last_hn = row.hn %}
+        {% set ns_table.display_index = ns_table.display_index + 1 %}
+
+        <tr>
+
+        <td>{{ ns_table.display_index }}</td>
+
+        <td>{{ row.hn }}</td>
+
+        <td class="text-left">
+            {{ (row.patient.info.th.name 
+                if row.patient is defined 
+                   and row.patient.info is defined 
+                   and row.patient.info.th is defined
+               else row.patient_name) or "" }}
+        </td>
+
+        <td>
+        {{ row.register_time or "-" }}
+        </td>
+
+        <td>
+        {{ row.screening_time or "-" }}
+        </td>
+
+        <td>
+        {{ row.doctor_time or "-" }}
+        </td>
+
+        <td>
+        {{ row.completed_time or "-" }}
+        </td>
+
+        <td>
+        {{ row.tat_minutes or "" }}
+        </td>
+
+        </tr>
+    {% endif %}
+
+{% endfor %}
+
+</tbody>
+
+</table>
+
+
+<div style="margin-top:50px; display:flex; justify-content:space-between; font-size:12px;">
+
+<div>
+จำนวนทั้งหมด {{ ns_total.total }} รายการ
+</div>
+
+<div style="text-align:right;">
+Generated : {{ meta.generated_at or "" }}
+</div>
+
+</div>
+
+</body>
+</html>

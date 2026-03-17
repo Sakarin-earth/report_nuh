@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<style>
+    body { font-family: "Sarabun", "Tahoma", sans-serif; font-size: 14px; margin: 40px; }
+    .header { text-align: center; margin-bottom: 20px; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { padding: 5px 10px; }
+    
+    /* เส้นขอบบน-ล่าง ตามรูปแบบรายงาน */
+    thead tr:first-child th { border-top: 1px solid #000; }
+    thead tr:last-child th { border-bottom: 1px solid #000; }
+    tfoot tr td { border-top: 1px solid #000; font-weight: bold; }
+
+    /* เส้นแบ่งคั่นกลางระหว่าง ผู้ป่วยเก่า กับ สรุปจำนวน */
+    .v-line { border-right: 1px solid #000; }
+    
+    .text-left { text-align: left; }
+    .text-right { text-align: right; }
+    .text-center { text-align: center; }
+</style>
+</head>
+<body>
+
+<div class="header">
+    <h2>โรงพยาบาลมหาวิทยาลัยนเรศวร</h2>
+    <h3>รายงานสรุปจำนวนผู้ป่วยแยกตามสิทธิการรักษาพยาบาล</h3>
+    <div>ตั้งแต่วันที่ {{ meta.start_timestamp.split('T')[0] }} ถึงวันที่ {{ meta.end_timestamp.split('T')[0] }}</div>
+</div>
+
+{# --- [STEP 1] จัดกลุ่มข้อมูลและนับจำนวนเบื้องต้น --- #}
+{% set ns = namespace(rows={}, total_visits_all=0, total_hns_all=[]) %}
+
+{% for r in content %}
+    {% set plan = r.insurance_plan %}
+    {% if plan not in ns.rows %}
+        {% set _ = ns.rows.update({plan: {'new_hns': [], 'old_count': 0, 'all_hns': []}}) %}
+    {% endif %}
+
+    {% if r.patient_type == 'ผู้ป่วยใหม่' %}
+        {% if r.hn not in ns.rows[plan].new_hns %}
+            {% set _ = ns.rows[plan].new_hns.append(r.hn) %}
+        {% endif %}
+    {% else %}
+        {% set _ = ns.rows[plan].update({'old_count': ns.rows[plan].old_count + 1}) %}
+    {% endif %}
+
+    {% if r.hn not in ns.rows[plan].all_hns %}
+        {% set _ = ns.rows[plan].all_hns.append(r.hn) %}
+    {% endif %}
+{% endfor %}
+
+{# --- [STEP 2] คำนวณหา Grand Total (ตัวหาร) ก่อนวาดตาราง --- #}
+{% set grand = namespace(new_ppl=0, old_vis=0, all_vis=0, unique_hns=[]) %}
+
+{% for plan, data in ns.rows.items() %}
+    {% set row_new_count = data.new_hns|length %}
+    {% set row_vis = row_new_count + data.old_count %}
+    
+    {% set grand.new_ppl = grand.new_ppl + row_new_count %}
+    {% set grand.old_vis = grand.old_vis + data.old_count %}
+    {% set grand.all_vis = grand.all_vis + row_vis %}
+    
+    {% for hn in data.all_hns %}
+        {% if hn not in grand.unique_hns %}
+            {% set _ = grand.unique_hns.append(hn) %}
+        {% endif %}
+    {% endfor %}
+{% endfor %}
+
+<table>
+    <thead>
+        <tr>
+            <th rowspan="2" class="text-left">สิทธิการรักษา :</th>
+            <th class="text-center">ผู้ป่วยใหม่</th>
+            <th class="text-center v-line">ผู้ป่วยเก่า</th>
+            <th colspan="3" class="text-center">สรุปจำนวนผู้ป่วย</th>
+        </tr>
+        <tr>
+            <th class="text-center">คน</th>
+            <th class="text-center v-line">ครั้ง</th>
+            <th class="text-center">คน</th>
+            <th class="text-center">ครั้ง</th>
+            <th class="text-center">%</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for plan, data in ns.rows.items() %}
+            {% set row_new = data.new_hns|length %}
+            {% set row_old = data.old_count %}
+            {% set row_total_ppl = data.all_hns|length %}
+            {% set row_total_vis = row_new + row_old %}
+            <tr>
+                <td class="text-left">{{ plan }}</td>
+                <td class="text-center">{{ row_new }}</td>
+                <td class="text-center v-line">{{ row_old }}</td>
+                <td class="text-center">{{ row_total_ppl }}</td>
+                <td class="text-center">{{ row_total_vis }}</td>
+                <td class="text-right">
+                    {% if grand.all_vis > 0 %}
+                        {{ "%.2f"|format((row_total_vis / grand.all_vis) * 100) }} %
+                    {% else %}
+                        0.00 %
+                    {% endif %}
+                </td>
+            </tr>
+        {% endfor %}
+    </tbody>
+    <tfoot>
+        <tr>
+            <td class="text-center">รวมทั้งสิ้น</td>
+            <td class="text-center"><u>{{ grand.new_ppl }}</u></td>
+            <td class="text-center v-line"><u>{{ grand.old_vis }}</u></td>
+            <td class="text-center"><u>{{ grand.unique_hns|length }}</u></td>
+            <td class="text-center"><u>{{ grand.all_vis }}</u></td>
+            <td class="text-right"><u>100 %</u></td>
+        </tr>
+    </tfoot>
+</table>
+
+</body>
+</html>

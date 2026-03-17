@@ -1,0 +1,159 @@
+
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<title>{{ meta.report_name }}</title>
+
+<style>
+    @page {
+        size: A4 portrait;
+        margin: 15mm;
+    }
+
+    body {
+        font-family: "Sarabun","Tahoma",sans-serif;
+        font-size: 13px;
+        color: #000;
+    }
+
+    .text-center { text-align: center; }
+
+    .header {
+        margin-bottom: 8px;
+    }
+
+    .header h2 {
+        margin: 0;
+        font-size: 18px;
+    }
+
+    .sub-header {
+        margin-top: 3px;
+        margin-bottom: 8px;
+        font-size: 13px;
+    }
+
+    table {
+        width: 100%;
+        border-collapse: collapse;
+        margin-top: 8px;
+        page-break-inside: auto;
+    }
+
+    thead {
+        display: table-header-group;
+    }
+
+    tr {
+        page-break-inside: avoid;
+        break-inside: avoid;
+    }
+
+    th, td {
+        border: 1px solid #000;
+        padding: 4px;
+        text-align: center;
+    }
+
+    th {
+        font-weight: bold;
+        background-color: #f2f2f2;
+    }
+
+    .total-row {
+        font-weight: bold;
+    }
+
+    /* กำหนดความกว้างให้พอดีแนวตั้ง */
+    .col-date { width: 20%; }
+    .col-num  { width: 20%; }
+    .info-row {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 8px;
+    font-size: 13px;
+}
+
+.left {
+    text-align: left;
+}
+
+.right {
+    text-align: right;
+}
+</style>
+</head>
+
+<body>
+
+{# ใช้วันที่จากข้อมูลจริงในตาราง เพื่อให้หัวรายงานตรงกับข้อมูล #}
+{% set ns = namespace(first_date='', last_date='') %}
+{% for row in content %}
+    {% if row["วันที่"] != "รวม" %}
+        {% if not ns.first_date %}
+            {% set ns.first_date = row["วันที่"] %}
+        {% endif %}
+        {% set ns.last_date = row["วันที่"] %}
+    {% endif %}
+{% endfor %}
+
+<div class="header text-center">
+    <h2>{{ meta.report_name }}</h2>
+    <div class="sub-header">
+        ตั้งแต่วันที่ {{ ns.first_date or meta.start_datetime[:10] }} ถึง {{ ns.last_date or meta.end_datetime[:10] }}
+    </div>
+</div>
+
+<div class="info-row">
+    <div class="left">
+        <strong>แผนก :</strong> {{ meta.dept_name }}
+    </div>
+    <div class="right">
+        <strong>กลุ่มสิทธิการรักษา :</strong> {{ meta.patient_category }}
+    </div>
+</div>
+
+<table>
+    <thead>
+        <tr>
+            <th rowspan="2" class="col-date">วันที่</th>
+            <th colspan="4">จำนวนรายการ</th>
+        </tr>
+        <tr>
+            <th class="col-num">บัตรทอง</th>
+            <th class="col-num">ประกันสังคม</th>
+            <th class="col-num">ข้าราชการ</th>
+            <th class="col-num">ชำระเงินเอง</th>
+        </tr>
+    </thead>
+
+    <tbody>
+        {% for row in content %}
+            {% if row["วันที่"] != "รวม" %}
+            <tr>
+                <td>{{ row["วันที่"] }}</td>
+                <td>{{ row["บัตรทอง"] }}</td>
+                <td>{{ row["ประกันสังคม"] }}</td>
+                <td>{{ row["ข้าราชการ"] }}</td>
+                <td>{{ row["ชำระเงินเอง"] }}</td>
+            </tr>
+            {% endif %}
+        {% endfor %}
+
+        {% for row in content %}
+            {% if row["วันที่"] == "รวม" %}
+            <tr class="total-row">
+                <td>{{ row["วันที่"] }}</td>
+                <td>{{ row["บัตรทอง"] }}</td>
+                <td>{{ row["ประกันสังคม"] }}</td>
+                <td>{{ row["ข้าราชการ"] }}</td>
+                <td>{{ row["ชำระเงินเอง"] }}</td>
+            </tr>
+            {% endif %}
+        {% endfor %}
+    </tbody>
+</table>
+
+</body>
+</html>

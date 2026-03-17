@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+
+<style>
+
+body{
+font-family:"Sarabun",Tahoma,sans-serif;
+font-size:14px;
+margin:20px;
+}
+
+.header{
+text-align:center;
+margin-bottom:10px;
+}
+
+table{
+width:100%;
+border-collapse:collapse;
+}
+
+th,td{
+border:1px solid #000;
+padding:6px;
+}
+
+th{
+background:#d9d9d9;
+}
+
+.right{ text-align:right; }
+.bold{ font-weight:bold; }
+
+.lv1{ padding-left:10px; }
+.lv2{ padding-left:30px; }
+.lv3{ padding-left:50px; }
+
+</style>
+
+</head>
+
+<body>
+
+<div class="header">
+<h2>โรงพยาบาลมหาวิทยาลัยนเรศวร</h2>
+<h3>รายงานเงินรายรับประจำวัน</h3>
+
+{% set th_months = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'] %}
+
+{# แปลงวันที่จาก string ISO 2026-01-03T00:00:00+07:00 #}
+{% set s_raw = meta.start_datetime %}
+{% set e_raw = meta.end_datetime %}
+
+{% set s_year_be = (s_raw[0:4] | int) + 543 %}
+{% set s_month = s_raw[5:7] | int %}
+{% set s_day = s_raw[8:10] | int %}
+
+{% set e_year_be = (e_raw[0:4] | int) + 543 %}
+{% set e_month = e_raw[5:7] | int %}
+{% set e_day = e_raw[8:10] | int %}
+
+<p>
+ประจำวันที่
+{{ '%d' % s_day }} {{ th_months[s_month - 1] }} {{ s_year_be % 100 }}
+ถึง
+{{ '%d' % e_day }} {{ th_months[e_month - 1] }} {{ e_year_be % 100 }}
+</p>
+</div>
+
+<table>
+
+<tr>
+<th width="65%">ประเภทรายรับ</th>
+<th width="20%">จำนวนเงิน (บาท)</th>
+<th width="15%">หมายเหตุ</th>
+</tr>
+
+<!-- 1 เงินสด -->
+
+<tr class="bold">
+<td>1. เงินสด</td>
+<td></td>
+<td></td>
+</tr>
+
+<!-- 1.1 รายได้ค่ารักษาพยาบาล -->
+
+<tr>
+<td class="lv1">1.1 รายได้ค่ารักษาพยาบาล</td>
+<td></td>
+<td></td>
+</tr>
+
+<!-- 1.1.1 ค่ารักษาพยาบาลผู้ป่วยนอก (OPD) -->
+
+<tr>
+<td class="lv2">ค่ารักษาพยาบาลผู้ป่วยนอก (OPD)</td>
+<td></td>
+<td></td>
+</tr>
+
+<tr>
+<td class="lv3">- ในเวลา (AT)</td>
+<td></td>
+<td></td>
+</tr>
+
+{% set opd_at_total = namespace(value=0) %}
+
+{% for row in content if row.patient_type == 'OPD' and row.visit_time == 'AT' %}
+
+{% set amount = row.amount or 0 %}
+{% set opd_at_total.value = opd_at_total.value + amount %}
+
+{% if amount != 0 %}
+<tr>
+<td class="lv3">&nbsp;&nbsp;&nbsp;• {{ row.insurance_name }}</td>
+<td class="right">{{ "{:,.2f}".format(amount) }}</td>
+<td></td>
+</tr>
+{% endif %}
+
+{% endfor %}
+
+<tr class="bold">
+<td class="lv3">รวม OPD ในเวลา (AT)</td>
+<td class="right">{{ "{:,.2f}".format(opd_at_total.value) }}</td>
+<td></td>
+</tr>
+
+<tr>
+<td class="lv3">- นอกเวลา (ET)</td>
+<td></td>
+<td></td>
+</tr>
+
+{% set opd_et_total = namespace(value=0) %}
+
+{% for row in content if row.patient_type == 'OPD' and row.visit_time == 'ET' %}
+
+{% set amount = row.amount or 0 %}
+{% set opd_et_total.value = opd_et_total.value + amount %}
+
+{% if amount != 0 %}
+<tr>
+<td class="lv3">&nbsp;&nbsp;&nbsp;• {{ row.insurance_name }}</td>
+<td class="right">{{ "{:,.2f}".format(amount) }}</td>
+<td></td>
+</tr>
+{% endif %}
+
+{% endfor %}
+
+<tr class="bold">
+<td class="lv3">รวม OPD นอกเวลา (ET)</td>
+<td class="right">{{ "{:,.2f}".format(opd_et_total.value) }}</td>
+<td></td>
+</tr>
+
+<tr class="bold">
+<td class="lv2">รวมค่ารักษาพยาบาลผู้ป่วยนอก (OPD)</td>
+<td class="right">{{ "{:,.2f}".format(opd_at_total.value + opd_et_total.value) }}</td>
+<td></td>
+</tr>
+
+<!-- 1.1.2 ค่ารักษาพยาบาลผู้ป่วยใน (IPD) -->
+
+<tr>
+<td class="lv2">ค่ารักษาพยาบาลผู้ป่วยใน (IPD)</td>
+<td></td>
+<td></td>
+</tr>
+
+<tr>
+<td class="lv3">- ในเวลา (AT)</td>
+<td></td>
+<td></td>
+</tr>
+
+{% set ipd_at_total = namespace(value=0) %}
+
+{% for row in content if row.patient_type == 'IPD' and row.visit_time == 'AT' %}
+
+{% set amount = row.amount or 0 %}
+{% set ipd_at_total.value = ipd_at_total.value + amount %}
+
+{% if amount != 0 %}
+<tr>
+<td class="lv3">&nbsp;&nbsp;&nbsp;• {{ row.insurance_name }}</td>
+<td class="right">{{ "{:,.2f}".format(amount) }}</td>
+<td></td>
+</tr>
+{% endif %}
+
+{% endfor %}
+
+<tr class="bold">
+<td class="lv3">รวม IPD ในเวลา (AT)</td>
+<td class="right">{{ "{:,.2f}".format(ipd_at_total.value) }}</td>
+<td></td>
+</tr>
+
+<tr>
+<td class="lv3">- นอกเวลา (ET)</td>
+<td></td>
+<td></td>
+</tr>
+
+{% set ipd_et_total = namespace(value=0) %}
+
+{% for row in content if row.patient_type == 'IPD' and row.visit_time == 'ET' %}
+
+{% set amount = row.amount or 0 %}
+{% set ipd_et_total.value = ipd_et_total.value + amount %}
+
+{% if amount != 0 %}
+<tr>
+<td class="lv3">&nbsp;&nbsp;&nbsp;• {{ row.insurance_name }}</td>
+<td class="right">{{ "{:,.2f}".format(amount) }}</td>
+<td></td>
+</tr>
+{% endif %}
+
+{% endfor %}
+
+<tr class="bold">
+<td class="lv3">รวม IPD นอกเวลา (ET)</td>
+<td class="right">{{ "{:,.2f}".format(ipd_et_total.value) }}</td>
+<td></td>
+</tr>
+
+<tr class="bold">
+<td class="lv2">รวมค่ารักษาพยาบาลผู้ป่วยใน (IPD)</td>
+<td class="right">{{ "{:,.2f}".format(ipd_at_total.value + ipd_et_total.value) }}</td>
+<td></td>
+</tr>
+
+<!-- รวมเงินสดทั้งหมวด -->
+
+<tr class="bold">
+<td>รวมหมวดเงินสด</td>
+<td class="right">
+{{ "{:,.2f}".format(opd_at_total.value + opd_et_total.value + ipd_at_total.value + ipd_et_total.value) }}
+</td>
+<td></td>
+</tr>
+
+<!-- 2 ลูกหนี้ -->
+
+<tr class="bold">
+<td>2. ลูกหนี้</td>
+<td></td>
+<td></td>
+</tr>
+
+<tr>
+<td class="lv1">2.1 รายได้ค่ารักษาพยาบาล (เรียกเก็บ)</td>
+<td></td>
+<td></td>
+</tr>
+
+<!-- สามารถเพิ่มรายละเอียดลูกหนี้รายประเภทตามต้องการได้ภายหลัง -->
+
+<!-- 3 รายรับประจำวันรวมทั้งสิ้น -->
+
+<tr class="bold">
+<td>3. รายรับประจำวันรวมทั้งสิ้น</td>
+<td></td>
+<td></td>
+</tr>
+
+<tr>
+<td class="lv1">1) รายได้ค่ารักษาพยาบาลจากเงินสด (ข้อ 1)</td>
+<td class="right">
+{{ "{:,.2f}".format(opd_at_total.value + opd_et_total.value + ipd_at_total.value + ipd_et_total.value) }}
+</td>
+<td></td>
+</tr>
+
+<tr>
+<td class="lv1">2) รายได้ค่ารักษาพยาบาลจากลูกหนี้ (ข้อ 2)</td>
+<td class="right"></td>
+<td></td>
+</tr>
+
+<tr class="bold">
+<td class="lv1">รวมทั้งสิ้น</td>
+<td class="right">
+{{ "{:,.2f}".format(opd_at_total.value + opd_et_total.value + ipd_at_total.value + ipd_et_total.value) }}
+</td>
+<td></td>
+</tr>
+
+</table>
+
+<br><br>
+
+<p>ผู้รายงานยอดการเงิน .................................................</p>
+<p>หัวหน้างานการเงิน .................................................</p>
+
+</body>
+</html>

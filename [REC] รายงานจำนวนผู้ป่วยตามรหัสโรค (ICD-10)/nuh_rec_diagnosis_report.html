@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<title>{{ meta.report_name }}</title>
+
+<style>
+body{
+    font-family:"Sarabun","Tahoma",sans-serif;
+    font-size:14px;
+    margin:20px;
+}
+
+h3,h4{
+    text-align:center;
+    margin:2px 0;
+    font-weight:normal;
+}
+
+.date-range{
+    text-align:center;
+    margin:8px 0 14px 0;
+}
+
+table{
+    width:100%;
+    border-collapse:separate;
+    border-spacing:0 4px;
+}
+
+th{
+    text-align:center;
+    font-weight:bold;
+    padding-bottom:6px;
+}
+
+td{
+    padding:2px 4px;
+    vertical-align:top;
+}
+
+td.num{
+    text-align:right;
+    white-space:nowrap;
+}
+
+.col-code{width:12%;}
+.col-name{width:56%;}
+.col-num{width:10%;}
+
+@media print{
+    body{margin:10mm;}
+}
+</style>
+</head>
+
+<body>
+
+{# แปลงวันที่เป็นภาษาไทย เช่น 12 ม.ค. 69 #}
+{% set thai_months = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'] %}
+{% macro format_thai_date(dt, adjust_day=False) -%}
+    {%- if not dt -%}
+        {{- '' -}}
+    {%- else -%}
+        {%- set base = dt.split('T')[0] if 'T' in dt else dt.split(' ')[0] -%}
+        {%- set parts = base.split('-') -%}
+        {%- if parts|length == 3 -%}
+            {%- set y = parts[0]|int -%}
+            {%- set m = parts[1]|int -%}
+            {%- set d = parts[2]|int -%}
+
+            {# ถ้าต้องการชดเชย +1 วัน (กรณี backend ให้ค่าถอยไป 1 วัน) #}
+            {%- if adjust_day -%}
+                {%- set is_leap = (y % 400 == 0) or (y % 4 == 0 and y % 100 != 0) -%}
+                {%- if m == 2 -%}
+                    {%- set max_day = 29 if is_leap else 28 -%}
+                {%- elif m in [1,3,5,7,8,10,12] -%}
+                    {%- set max_day = 31 -%}
+                {%- else -%}
+                    {%- set max_day = 30 -%}
+                {%- endif -%}
+                {%- set d = d + 1 -%}
+                {%- if d > max_day -%}
+                    {%- set d = 1 -%}
+                    {%- set m = m + 1 -%}
+                    {%- if m > 12 -%}
+                        {%- set m = 1 -%}
+                        {%- set y = y + 1 -%}
+                    {%- endif -%}
+                {%- endif -%}
+            {%- endif -%}
+            {%- set be2 = ((y + 543) % 100) -%}
+            {{- d }} {{ thai_months[m-1] }} {{ '%02d' % be2 }}
+        {%- else -%}
+            {{- dt -}}
+        {%- endif -%}
+    {%- endif -%}
+{%- endmacro %}
+
+<h3>{{ meta.report_name }}</h3>
+<h4>แสดงข้อมูลตาม ICD-10</h4>
+<h4></h4>
+
+<div class="date-range">
+ตั้งแต่วันที่ {{ format_thai_date(meta.start_date or meta.start_datetime or '', True) }}
+ถึงวันที่ {{ format_thai_date(meta.end_date or meta.end_datetime or '') }}
+</div>
+
+<table>
+
+<thead>
+<tr>
+<th class="col-code">รหัสโรค</th>
+<th class="col-name">ชื่อโรค</th>
+<th class="col-num">ชาย</th>
+<th class="col-num">หญิง</th>
+<th class="col-num">รวม</th>
+</tr>
+</thead>
+
+<tbody>
+
+{% for code, rows in content|groupby("diagnosis_code") %}
+
+    {# นับชาย/หญิง ต่อรหัสโรค โดยใช้เงื่อนไขเดียวกับ report_nuh7 #}
+    {% set count = namespace(male=0, female=0) %}
+    {% for item in rows %}
+        {% set g_val = (item.patient.gender | string | lower) %}
+        {% if g_val in ['male','m','1','ชาย'] %}
+            {% set count.male = count.male + 1 %}
+        {% elif g_val in ['female','f','2','หญิง'] %}
+            {% set count.female = count.female + 1 %}
+        {% endif %}
+    {% endfor %}
+
+    {% set total = count.male + count.female %}
+
+    <tr>
+
+    <td class="col-code">
+    {{ code }}
+    </td>
+
+    <td class="col-name">
+    {{ rows[0].diagnosis_name }}
+    </td>
+
+    <td class="num col-num">
+    {{ count.male }}
+    </td>
+
+    <td class="num col-num">
+    {{ count.female }}
+    </td>
+
+    <td class="num col-num">
+    {{ total }}
+    </td>
+
+    </tr>
+
+{% endfor %}
+
+</tbody>
+</table>
+
+</body>
+</html>

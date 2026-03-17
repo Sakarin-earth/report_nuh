@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<title>รายงานสถิติผู้ป่วยแยกตามแผนก</title>
+
+<style>
+
+@page {
+    size: A4 portrait;
+    margin: 10mm;
+}
+
+body {
+    font-family: "Sarabun","Tahoma",sans-serif;
+    font-size: 12px;
+    color: #000;
+    line-height: 1.3;
+}
+
+.header {
+    text-align: center;
+    line-height: 1.4;
+    margin-bottom: 6px;
+}
+
+.header h2 {
+    margin: 0;
+    font-size: 17px;
+    font-weight: bold;
+}
+
+.header h3 {
+    margin: 0;
+    font-size: 14px;
+    font-weight: normal;
+}
+
+.header h4 {
+    margin: 0;
+    font-size: 12px;
+    font-weight: normal;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 4px;
+}
+
+th, td {
+    padding: 3px 5px;
+    text-align: center;
+    border-bottom: 1px solid #000;
+    vertical-align: middle;
+}
+
+thead th {
+    border-top: 2px solid #000;
+    border-bottom: 2px solid #000;
+}
+
+.left {
+    text-align: left;
+}
+
+.dept-no-border {
+    border: none !important;
+}
+
+.vline {
+    border-left: 2px solid #000;
+}
+
+.summary-row td {
+    font-weight: bold;
+    border-top: 2px solid #000;
+}
+
+tr {
+    page-break-inside: avoid;
+}
+
+thead {
+    display: table-header-group;
+}
+
+tfoot {
+    display: table-footer-group;
+}
+
+table, tbody, thead, tfoot, tr, td, th {
+    page-break-before: auto;
+    page-break-after: auto;
+}
+
+/* ปรับความกว้างให้เหมาะกับ A4 แนวตั้ง */
+
+.w-dept { width: 42%; }
+.w-small { width: 9%; }
+.w-mid { width: 11%; }
+
+</style>
+</head>
+
+<body>
+
+{# ฟังก์ชันช่วยแปลงวันที่เป็นรูปแบบไทย เช่น 12 ม.ค. 69 #}
+{% set thai_months = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'] %}
+{% macro format_thai_date(date_str) -%}
+    {%- if not date_str -%}
+        {{- '' -}}
+    {%- else -%}
+        {# รับทั้งรูปแบบ YYYY-MM-DD และ ISO พร้อมเวลา #}
+        {%- set just = date_str.split('T')[0] if 'T' in date_str else date_str.split(' ')[0] -%}
+        {%- set parts = just.split('-') -%}
+        {%- if parts|length == 3 -%}
+            {%- set y = parts[0]|int -%}
+            {%- set m = parts[1]|int -%}
+            {%- set d = parts[2]|int -%}
+            {%- set be2 = ((y + 543) % 100) -%}
+            {{- d }} {{ thai_months[m-1] }} {{ '%02d' % be2 }}
+        {%- else -%}
+            {{- date_str -}}
+        {%- endif -%}
+    {%- endif -%}
+{%- endmacro %}
+
+<div class="header">
+<h2>โรงพยาบาลมหาวิทยาลัยนเรศวร</h2>
+<h2>รายงานสถิติผู้ป่วยแยกตามแผนก</h2>
+<h3>ผู้ป่วย PCU เครือข่าย</h3>
+<h3>ตั้งแต่วันที่ {{ format_thai_date(meta.start_datetime) }} ถึง {{ format_thai_date(meta.end_datetime) }}</h3>
+</div>
+
+{# รวมยอดจากข้อมูลในตาราง โดยไม่พึ่ง meta.total_* ซึ่งอาจเป็น 0 #}
+{% set sum = namespace(new=0, old=0, visits=0) %}
+{% for row in content %}
+    {% set sum.new = sum.new + (row.new_patients | default(0) | int) %}
+    {% set sum.old = sum.old + (row.old_patients | default(0) | int) %}
+    {% set sum.visits = sum.visits + (row.total_visits | default(0) | int) %}
+{% endfor %}
+
+<table>
+
+<thead>
+<tr>
+<th rowspan="2" class="w-dept left dept-no-border">แผนก</th>
+<th rowspan="2" class="w-small">ผู้ป่วยใหม่<br>คน</th>
+<th rowspan="2" class="w-small">ผู้ป่วยเก่า<br>คน</th>
+<th colspan="4" class="vline">สรุปจำนวนผู้ป่วย</th>
+</tr>
+
+<tr>
+<th class="w-mid vline">คน</th>
+<th class="w-mid">ครั้ง</th>
+<th class="w-small">%</th>
+<th class="w-mid">Cumulative View</th>
+</tr>
+</thead>
+
+<tbody>
+{% for row in content %}
+<tr>
+<td class="left dept-no-border">{{ row.department }}</td>
+<td>{{ row.new_patients }}</td>
+<td>{{ row.old_patients }}</td>
+
+<td class="vline">{{ (row.new_patients | default(0)) + (row.old_patients | default(0)) }}</td>
+<td>{{ row.total_visits }}</td>
+<td>{{ '%.2f' % row.percent }} %</td>
+<td>{{ '%.2f' % row.commulative_view }} %</td>
+</tr>
+{% endfor %}
+</tbody>
+
+<tfoot>
+<tr class="summary-row">
+<td class="left dept-no-border">รวมทั้งสิ้น</td>
+<td>{{ "{:,.0f}".format(sum.new) }}</td>
+<td>{{ "{:,.0f}".format(sum.old) }}</td>
+
+<td class="vline">{{ "{:,.0f}".format(sum.new + sum.old) }}</td>
+<td>{{ "{:,.0f}".format(sum.visits) }}</td>
+<td>100.00 %</td>
+<td></td>
+</tr>
+</tfoot>
+
+</table>
+
+</body>
+</html>

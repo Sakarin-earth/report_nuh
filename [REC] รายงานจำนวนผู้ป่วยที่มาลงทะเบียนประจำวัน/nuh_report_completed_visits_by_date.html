@@ -1,0 +1,110 @@
+
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <title>{{ meta.report_name }}</title>
+  <style>
+    body { font-family: "Sarabun","Tahoma",sans-serif; font-size: 12.6px; margin: 20px; }
+    h2,h3 { text-align:center; margin:0; }
+    table { width:100%; border-collapse:collapse; margin-top:15px; }
+    th,td { border:1px solid #000; padding:6px 8px; }
+    th { background:transparent; }
+    /* ไม่มีเส้นตารางในส่วนข้อมูล */
+    tbody td { border:none; }
+    th.no-border, td.no-border { border:none; }
+    th.no-border-right, td.no-border-right { border-right:none; }
+    th.no-border-lr, td.no-border-lr { border-left:none; border-right:none; }
+    th.no-border-lr { text-align:right; }
+    td.num { text-align:right; }
+    .footer { margin-top:15px; font-size:12px; text-align:right; }
+  </style>
+</head>
+<body>
+
+  <h2>{{ meta.hospital_name }}</h2>
+  <h3>{{ meta.report_name }}</h3>
+
+  {% set th_months_short = ["ม.ค.","ก.พ.","มี.ค.","เม.ย.","พ.ค.","มิ.ย.",
+                            "ก.ค.","ส.ค.","ก.ย.","ต.ค.","พ.ย.","ธ.ค."] %}
+
+  {# --- หั่นวันที่จาก date_range เพื่อหลบปัญหา Timezone --- #}
+  {% set dr_str = (meta.date_range | string | replace('ตั้งแต่วันที่', '') | replace(' ', '')) %}
+  {# ผลลัพธ์ที่ได้จะเป็น "31/01/2568-28/02/2569" #}
+  {% set dr_parts = dr_str.split('-') %}
+
+  {% set df_arr = dr_parts[0].split('/') %}
+  {% set df_d = df_arr[0] | int %}
+  {% set df_m = df_arr[1] | int %}
+  {% set df_y = df_arr[2] %} {# ปีเป็น พ.ศ. 2568 อยู่แล้ว ไม่ต้องบวกเพิ่ม #}
+
+  {% set dt_arr = dr_parts[1].split('/') %}
+  {% set dt_d = dt_arr[0] | int %}
+  {% set dt_m = dt_arr[1] | int %}
+  {% set dt_y = dt_arr[2] %}
+
+  <h3>
+    ตั้งแต่วันที่ {{ df_d }} {{ th_months_short[df_m-1] }} {{ df_y }}
+    ถึงวันที่ {{ dt_d }} {{ th_months_short[dt_m-1] }} {{ dt_y }}
+  </h3>
+
+  {% set summary = namespace(male=0, female=0, total=0) %}
+
+  <table>
+    <thead>
+      <tr>
+        <th width="5%" class="no-border">ลำดับ</th>
+        <th width="45%" class="no-border"style="text-align: center;">แผนก</th>
+        <th width="15%" class="no-border-lr">ชาย</th>
+        <th width="15%" class="no-border-lr">หญิง</th>
+        <th width="20%" class="no-border-lr">รวม</th>
+      </tr>
+    </thead>
+
+    <tbody>
+      {% for g in (content | groupby('clinic_id')) %}
+        {% set items = g.list %}
+        {% set clinic_name = items[0].clinic_name %}
+        
+        {% set count = namespace(male=0, female=0) %}
+        {% for item in items %}
+          {% set g_val = (item.patient.gender | string | lower) %}
+          
+          {% if g_val == 'male' or g_val == 'm' or g_val == '1' or g_val == 'ชาย' %}
+            {% set count.male = count.male + 1 %}
+          {% elif g_val == 'female' or g_val == 'f' or g_val == '2' or g_val == 'หญิง' %}
+            {% set count.female = count.female + 1 %}
+          {% endif %}
+        {% endfor %}
+
+        {% set male = count.male %}
+        {% set female = count.female %}
+        {% set total = items | length %}
+
+        {% set summary.male = summary.male + male %}
+        {% set summary.female = summary.female + female %}
+        {% set summary.total = summary.total + total %}
+
+        <tr>
+          <td align="center" class="no-border">{{ loop.index }}</td>
+          <td class="no-border">{{ clinic_name }}</td>
+          <td class="num no-border-lr">{{ male }}</td>
+          <td class="num no-border-lr">{{ female }}</td>
+          <td class="num no-border-lr">{{ total }}</td>
+        </tr>
+      {% endfor %}
+    </tbody>
+
+    <tfoot>
+      <tr>
+        <th colspan="2" class="no-border">รวมทั้งหมด</th>
+        <th class="num no-border-lr">{{ summary.male }}</th>
+        <th class="num no-border-lr">{{ summary.female }}</th>
+        <th class="num no-border-lr">{{ summary.total }}</th>
+      </tr>
+    </tfoot>
+  </table>
+
+
+</body>
+</html>

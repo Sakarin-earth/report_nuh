@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<title>{{ meta.report_name }}</title>
+
+<style>
+
+@page {
+    size: A4 portrait;
+    margin: 15mm;
+}
+
+body{
+    font-family: "Sarabun","Tahoma",sans-serif;
+    font-size: 14px;
+}
+
+.header{
+    text-align:center;
+    margin-bottom:15px;
+}
+
+.header h2{
+    margin:0;
+}
+
+.header h3{
+    margin:5px 0;
+}
+
+.header p{
+    margin:2px;
+}
+
+table{
+    width:100%;
+    border-collapse:collapse;
+    margin-top:10px;
+}
+
+th,td{
+    border:1px solid #000;
+    padding:6px;
+}
+
+th{
+    background:#f2f2f2;
+    text-align:center;
+}
+
+td{
+    text-align:center;
+}
+
+.clinic{
+    text-align:left;
+}
+
+.total{
+    font-weight:bold;
+    background:#eaeaea;
+}
+
+.right{
+    text-align:right;
+}
+
+</style>
+
+</head>
+
+<body>
+
+<div class="header">
+    <h2>{{ meta.hospital_name }}</h2>
+    <h3>{{ meta.report_name }}</h3>
+    {% set thai_months = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'] %}
+    {% set start_date_str = meta.start_timestamp.split('T')[0] if meta.start_timestamp and 'T' in meta.start_timestamp else meta.start_timestamp %}
+    {% set end_date_str = meta.end_timestamp.split('T')[0] if meta.end_timestamp and 'T' in meta.end_timestamp else meta.end_timestamp %}
+    {% set start_parts = start_date_str.split('-') if start_date_str else [] %}
+    {% set end_parts = end_date_str.split('-') if end_date_str else [] %}
+    {% if start_parts | length == 3 and end_parts | length == 3 %}
+    {# ปรับวันเริ่มต้น +1 วัน เพื่อแก้ปัญหาวันติดลบ #}
+    {% set s_y = start_parts[0] | int %}
+    {% set s_m = start_parts[1] | int %}
+    {% set s_d = start_parts[2] | int %}
+    {% set is_leap = (s_y % 400 == 0) or (s_y % 4 == 0 and s_y % 100 != 0) %}
+    {% if s_m == 2 %}
+        {% set max_day = 29 if is_leap else 28 %}
+    {% elif s_m in [1,3,5,7,8,10,12] %}
+        {% set max_day = 31 %}
+    {% else %}
+        {% set max_day = 30 %}
+    {% endif %}
+    {% set s_d = s_d + 1 %}
+    {% if s_d > max_day %}
+        {% set s_d = 1 %}
+        {% set s_m = s_m + 1 %}
+        {% if s_m > 12 %}
+            {% set s_m = 1 %}
+            {% set s_y = s_y + 1 %}
+        {% endif %}
+    {% endif %}
+    <p>ตั้งแต่วันที่ {{ s_d }} {{ thai_months[s_m - 1] }} {{ ((s_y) + 543) % 100 }} ถึงวันที่ {{ end_parts[2] | int }} {{ thai_months[(end_parts[1] | int) - 1] }} {{ ((end_parts[0] | int) + 543) % 100 }}</p>
+    {% else %}
+    <p>ตั้งแต่วันที่ {{ meta.start_timestamp }} ถึงวันที่ {{ meta.end_timestamp }}</p>
+    {% endif %}
+</div>
+
+<table>
+
+<thead>
+<tr>
+    <th width="50%">คลินิก</th>
+    <th width="15%">ผู้ป่วยใหม่</th>
+    <th width="15%">ผู้ป่วยเก่า</th>
+    <th width="20%">รวม</th>
+</tr>
+</thead>
+
+<tbody>
+
+{% for row in content %}
+<tr class="{% if row.clinic_name == 'Total' %}total{% endif %}">
+    <td class="clinic">{{ 'รวมทั้งหมด' if row.clinic_name == 'Total' else row.clinic_name }}</td>
+    <td class="right">{{ row.new_patients }}</td>
+    <td class="right">{{ row.old_patients }}</td>
+    <td class="right">{{ row.total_patients }}</td>
+</tr>
+{% endfor %}
+
+</tbody>
+
+</table>
+
+</body>
+</html>
